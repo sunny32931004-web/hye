@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Valentine</title>
+
+  <!-- canvas-confetti CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#F8D7DA;
+      --card:#fff;
+      --pink:#E84B7C;
+      --pink-dark:#CC2F63;
+      --gray:#E9ECEF;
+      --text:#111;
+      --muted:#9AA0A6;
+      --radius:22px;
+    }
+    *{box-sizing:border-box;}
+    html,body{height:100%;margin:0;}
+    body{
+      background:var(--bg);
+      display:grid;
+      place-items:center;
+      padding:20px;
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+    }
+
+    .card{
+      width:min(560px,92vw);
+      background:var(--card);
+      border-radius:var(--radius);
+      padding:clamp(22px,4vw,36px);
+      box-shadow:0 18px 60px rgba(0,0,0,.12);
+      position:relative;
+      overflow:hidden; /* 카드 밖으로 콘텐츠/버튼 절대 안 나가게 */
+      user-select:none;
+    }
+
+    .content{
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap:16px;
+      transition:opacity .25s ease, filter .25s ease;
+    }
+
+    .character{
+      width:150px;
+      max-width:40vw;
+      height:auto;
+      display:block;
+    }
+
+    .title{
+      margin:0;
+      text-align:center;
+      font-size:clamp(22px,3.8vw,32px);
+      font-weight:900;
+      color:var(--text);
+      letter-spacing:-0.02em;
+    }
+
+    /* 버튼이 움직일 영역(카드 안에서만) */
+    .button-zone{
+      width:100%;
+      position:relative;
+      height:92px;
+      margin-top:4px;
+    }
+
+    .btn{
+      position:absolute;
+      top:50%;
+      transform:translateY(-50%); /* 기본 Y 중앙 */
+      transform-origin:center;     /* 확대해도 중심 고정 */
+      border:0;
+      border-radius:999px;
+      padding:12px 22px;
+      font-weight:800;
+      font-size:16px;
+      cursor:pointer;
+      box-shadow:0 10px 22px rgba(0,0,0,.12);
+      transition:transform .18s ease, background .18s ease, opacity .18s ease;
+      -webkit-tap-highlight-color:transparent;
+      touch-action:manipulation;
+      white-space:nowrap;
+    }
+
+    #yesBtn{background:var(--pink);color:#fff;}
+    #yesBtn:hover{background:var(--pink-dark);}
+    #noBtn{background:var(--gray);color:#333;}
+
+    .hint{
+      margin:0;
+      font-size:13px;
+      color:var(--muted);
+      text-align:center;
+    }
+
+    /* 성공 메시지 */
+    .success-message{
+      position:absolute;
+      inset:0;
+      display:grid;
+      place-items:center;
+      pointer-events:none;
+      opacity:0;
+      transform:scale(.98);
+      transition:opacity .25s ease, transform .25s ease;
+    }
+    .success-message .text{
+      font-size:clamp(28px,5.4vw,46px);
+      font-weight:900;
+      color:var(--pink);
+      text-align:center;
+      letter-spacing:-0.03em;
+      text-shadow:0 10px 30px rgba(232,75,124,.18);
+      padding:0 14px;
+    }
+
+    .card.success .content{
+      opacity:.18;
+      filter:grayscale(.2);
+      pointer-events:none;
+    }
+    .card.success .success-message{
+      opacity:1;
+      transform:scale(1);
+    }
+
+    @media (max-width:420px){
+      .button-zone{height:110px;}
+      .btn{font-size:15px;padding:12px 18px;}
+    }
+  </style>
+</head>
+
+<body>
+  <main class="card" id="card">
+    <div class="content" id="content">
+      <img class="character" src="./character.png" alt="character" />
+      <h1 class="title">hye, will you be my valentine?</h1>
+
+      <div class="button-zone" id="zone">
+        <button class="btn" id="yesBtn" type="button">Yes</button>
+        <button class="btn" id="noBtn"  type="button">No</button>
+      </div>
+
+      <p class="hint">No seems a bit shy.😈</p>
+    </div>
+
+    <div class="success-message">
+      <div class="text">OMG!!!! I LOVE YOU</div>
+    </div>
+  </main>
+
+  <script>
+    const card = document.getElementById("card");
+    const zone = document.getElementById("zone");
+    const yesBtn = document.getElementById("yesBtn");
+    const noBtn  = document.getElementById("noBtn");
+
+    let success = false;
+    let hoverCount = 0;
+    let noHasFled = false;
+
+    // ✅ "글자 중심"이 1/3, 2/3 경계선에 딱 오도록 배치
+    function positionButtonsAtThirds() {
+      if (success) return;
+
+      const zoneW = zone.clientWidth;
+
+      // 렌더링된 버튼 너비
+      const yesW = yesBtn.offsetWidth;
+      const noW  = noBtn.offsetWidth;
+
+      const yesCenterX = zoneW / 3;      // 1/3
+      const noCenterX  = zoneW * 2 / 3;  // 2/3
+
+      // 버튼 가운데가 그 지점에 오도록 left 계산
+      yesBtn.style.left = `${yesCenterX - yesW / 2}px`;
+
+      // No가 아직 도망가기 전이라면 기본 위치도 2/3에 고정
+      if (!noHasFled) {
+        noBtn.style.left = `${noCenterX - noW / 2}px`;
+        noBtn.style.top = "50%";
+        noBtn.style.transform = "translateY(-50%)";
+      }
+    }
+
+    // ✅ No에 접근 시 Yes가 1.4~2배로 커짐
+    function growYes() {
+      const scale = Math.min(2, 1.4 + hoverCount * 0.18);
+      yesBtn.style.transform = `translateY(-50%) scale(${scale})`;
+    }
+
+    // ✅ No 버튼: zone 밖으로 절대 못 나가게 랜덤 이동
+    function fleeNo() {
+      if (success) return;
+      noHasFled = true;
+
+      const padding = 8;
+      const zoneW = zone.clientWidth;
+      const zoneH = zone.clientHeight;
+
+      const btnW = noBtn.offsetWidth;
+      const btnH = noBtn.offsetHeight;
+
+      const maxX = Math.max(padding, zoneW - btnW - padding);
+      const maxY = Math.max(padding, zoneH - btnH - padding);
+
+      const x = padding + Math.random() * (maxX - padding);
+      const y = padding + Math.random() * (maxY - padding);
+
+      noBtn.style.left = `${x}px`;
+      noBtn.style.top = `${y}px`;
+      noBtn.style.transform = "none";
+    }
+
+    // No에 가까이 가면 도망
+    const fleeEvents = ["mouseenter", "mousemove", "pointerenter", "pointermove", "touchstart"];
+    fleeEvents.forEach(evt => {
+      noBtn.addEventListener(evt, (e) => {
+        if (success) return;
+        hoverCount++;
+        growYes();
+        fleeNo();
+        if (evt === "touchstart") e.preventDefault();
+      }, { passive: false });
+    });
+
+    // 혹시 클릭 시도하면 또 도망
+    noBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      hoverCount++;
+      growYes();
+      fleeNo();
+    });
+
+    // ✅ Yes 클릭: 화면 어두워지고, 중앙에서 하트 20개 "뻥!" (2배 크기)
+    yesBtn.addEventListener("click", () => {
+      if (success) return;
+      success = true;
+      card.classList.add("success");
+
+      let heartShape = null;
+      try {
+        heartShape = confetti.shapeFromText({ text: "❤️", scalar: 2 });
+      } catch (_) {
+        heartShape = null;
+      }
+
+      confetti({
+        particleCount: 20,
+        spread: 120,
+        startVelocity: 45,
+        gravity: 0.8,
+        ticks: 300,
+        scalar: 2,
+        origin: { x: 0.5, y: 0.5 }, // 화면 중앙에서 "뻥!"
+        shapes: heartShape ? [heartShape] : undefined
+      });
+    });
+
+    // 초기 배치: 렌더링 끝난 뒤 버튼 폭을 정확히 측정해서 정렬
+    window.addEventListener("load", () => {
+      requestAnimationFrame(() => positionButtonsAtThirds());
+    });
+
+    // 반응형: 리사이즈 시 1/3, 2/3 유지 (Yes는 항상 유지, No는 도망 전까지만 유지)
+    window.addEventListener("resize", () => {
+      positionButtonsAtThirds();
+    });
+  </script>
+</body>
+</html>
